@@ -12,55 +12,59 @@ if (!inputString) {
 }
 
 const inputJson = JSON.parse(inputString);
+// console.log('input: ', inputJson);
 
-console.log('input: ', inputJson);
 /**
  * input:
  * '{
-        "Auth0Settings": {
-            "AuthApiClientSettings": {
-            "Domain": "",
-            "Audience": "",
-            "ClientId": "",
-            "ClientSecret": ""
-            }
-        }
-    }'
+ *      "Auth0Settings": {
+ *          "AuthApiClientSettings": {
+ *              "Domain": "",
+ *              "Audience": "",
+ *              "ClientId": "",
+ *              "ClientSecret": ""
+ *          }
+ *      }
+ *  }'
  */
 
-const envMap = new Map<string, string>();
-function flatten(obj: Object | string | number | boolean, parentKey?: string) {
-  if (obj === undefined || obj === null) return '';
-  if (!(obj instanceof Object)) return obj; // value string | number | boolean;
+function flatten(
+  obj: Object | string | number | boolean,
+  parentKey?: string,
+  result?: Map<string, string>
+) {
+  if (!result) result = new Map<string, string>();
+  if (obj === undefined || obj === null) return result;
+  if (typeof obj !== 'object') return result; // value string | number | boolean;
 
   // recursively flatten
-  const entries = Object.entries(obj);
-  for (const [key, value] of entries) {
+  for (const [key, value] of Object.entries(obj)) {
     const flattenedKey = parentKey ? `${parentKey}__${key}` : key;
-    if (value instanceof Object) {
-      flatten(value, flattenedKey);
-      continue;
+    if (typeof value === 'object') {
+      flatten(value, flattenedKey, result);
+    } else {
+      result.set(flattenedKey, value);
     }
-
-    envMap.set(flattenedKey, value);
   }
+  return result;
 }
 
-flatten(inputJson);
-console.table(envMap);
+const envMap = flatten(inputJson);
+// console.table(envMap);
 
 /*
  * output
- * {
-    "name": "OktaSettings__ClientId",
-    "value": "abcd",
-    "slotSetting": false
-    }
-*/
+ * [
+ *   { name: 'Auth0Settings__AuthApiClientSettings__Domain', value: '', slotSetting: false },
+ *   { name: 'Auth0Settings__AuthApiClientSettings__Audience', value: '', slotSetting: false },
+ *   { name: 'Auth0Settings__AuthApiClientSettings__ClientId', value: '', slotSetting: false },
+ *   { name: 'Auth0Settings__AuthApiClientSettings__ClientSecret', value: '', slotSetting: false }
+ * ]
+ */
 
 const converted = envMap
   .entries()
   .toArray()
   .map(([key, value]) => ({ name: key, value, slotSetting: false }));
 
-console.log(converted);
+await Bun.write(Bun.stdout, JSON.stringify(converted, null, 2) + '\n');
